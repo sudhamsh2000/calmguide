@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 SummaryStatus = Literal["ok", "partial", "unavailable", "not_linked"]
 
-MAX_CONDITIONS = 8
+MAX_CONDITIONS = 10
 MAX_MEDICATIONS = 10
 MAX_ALLERGIES = 6
 MAX_OBSERVATIONS = 8
@@ -130,17 +130,42 @@ def _note(resource: dict) -> str:
     return text[:_MAX_NOTE_CHARS].rstrip() if text else ""
 
 
-def summarize_conditions(conditions: list[dict]) -> list[str]:
+def _recent_onset(condition: dict, now: datetime) -> date | None:
+    """Onset date if the condition started within the last RECENT_ONSET_DAYS."""
+    onset = condition.get("onsetDateTime")
+    if not onset:
+        return None
+    try:
+        started = datetime.fromisoformat(onset.replace("Z", "+00:00")).date()
+    except ValueError:
+        return None
+    days = (now.date() - started).days
+    return started if 0 <= days <= RECENT_ONSET_DAYS else None
+
+
+def _active_conditions(conditions: list[dict]) -> list[tuple[dict, str]]:
     out = []
     for c in conditions:
         if _status_code(c, "clinicalStatus") != "active":
             continue
         name = _concept_text(c.get("code"))
-        if not name:
-            continue
+        if name:
+            out.append((c, name))
+    return out
+
+
+def summarize_conditions(conditions: list[dict], now: datetime | None = None) -> list[str]:
+    """Active conditions; ones that started in the last few days come first, marked new."""
+    recent, longstanding = [], []
+    for c, name in _active_conditions(conditions):
         note = _note(c)
-        out.append(f"{name} ({note})" if note else name)
-    return out[:MAX_CONDITIONS]
+        started = _recent_onset(c, now) if now else None
+        if started:
+            new = f"new {_relative_day(started, now.date())}"
+            recent.append(f"{name} ({new}: {note})" if note else f"{name} ({new})")
+        else:
+            longstanding.append(f"{name} ({note})" if note else name)
+    return (recent + longstanding)[:MAX_CONDITIONS]
 
 
 def _drug_name(med: dict) -> str:
@@ -287,13 +312,17 @@ def summarize_observations(observations: list[dict], now: datetime) -> list[dict
 # feed the "contact the doctor" nudge, and at what thresholds.
 FEVER_THRESHOLD_C = 37.8
 FEVER_LOOKBACK_DAYS = 3
+RECENT_ONSET_DAYS = 3
 
 
-def summarize_alerts(observations: list[dict], now: datetime) -> list[str]:
+def summarize_alerts(
+    observations: list[dict], now: datetime, conditions: list[dict] | None = None
+) -> list[str]:
     """Plain-language findings the coach should connect to a sudden change.
 
-    Kept deliberately narrow and factual — it states a reading, never a
-    diagnosis. Today only a recent fever.
+    Kept deliberately narrow and factual — it states a reading or what the
+    care team recorded, never a diagnosis: a recent fever, and conditions
+    recorded in the last few days.
     """
     alerts = []
     today = now.date()
@@ -310,6 +339,10 @@ def summarize_alerts(observations: list[dict], now: datetime) -> list[str]:
             if latest_taken != peak_taken:
                 alert += f" (latest {_fmt(latest)} °C {_relative_day(latest_taken.date(), today)})"
             alerts.append(alert)
+    for c, name in _active_conditions(conditions or []):
+        started = _recent_onset(c, now)
+        if started:
+            alerts.append(f"Newly recorded {_relative_day(started, today)}: {name.lower()}")
     return alerts
 
 
@@ -328,11 +361,11 @@ def build_summary(
         return ClinicalSummary.unavailable()
     return ClinicalSummary(
         status="ok" if loaded == len(sections) else "partial",
-        conditions=summarize_conditions(conditions or []),
+        conditions=summarize_conditions(conditions or [], now),
         medications=summarize_medications(medications or []),
         allergies=summarize_allergies(allergies or []),
         observations=summarize_observations(observations or [], now),
-        alerts=summarize_alerts(observations or [], now),
+        alerts=summarize_alerts(observations or [], now, conditions),
         fetched_at=now,
     )
 

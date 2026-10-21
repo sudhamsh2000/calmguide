@@ -14,13 +14,15 @@ Usage:
     Use an account with write access (e.g. admin). CalmGuide's runtime
     account stays read-only and is never used here.
 
-Run it on demo morning: vitals are dated relative to the day it runs, so the
-fever always lands the day before the demo.
+Run it on demo morning: vitals and the newly recorded problems (urinary
+frequency, poor fluid intake) are dated relative to the day it runs, so they
+always land the day before the demo.
 
 Safe to re-run:
     - Frank is found by name + birthdate and never duplicated.
     - Conditions, allergies and medication orders are only created if missing.
-    - Vitals/lab encounters are voided and recreated relative to today.
+    - Vitals/lab encounters and the recent conditions are voided and recreated
+      relative to today.
 
 Afterwards it writes Frank's FHIR R4 resources to backend/tests/data/openmrs/
 (as fixtures for the clinical-summary tests) and prints his patient UUID,
@@ -98,6 +100,8 @@ MISSING_CONCEPTS = {
     "oxybutynin": ("Oxybutynin", CLASS_DRUG, DT_NA),
     "bph": ("Benign prostatic hyperplasia", CLASS_DIAGNOSIS, DT_NA),
     "mmse": ("Mini-Mental State Examination score", CLASS_TEST, DT_NUMERIC),
+    "urinary_frequency": ("Urinary frequency", CLASS_DIAGNOSIS, DT_NA),
+    "poor_fluid_intake": ("Poor fluid intake", CLASS_DIAGNOSIS, DT_NA),
 }
 
 # ── Frank's record (docs: OpenMRS Integration Plan, Phase 9) ──
@@ -127,6 +131,14 @@ CONDITIONS = [
     # Filter tests: resolved, must not reach the summary.
     (ciel(119685), "2026-08-04", "INACTIVE", "2026-08-09", "Acute cystitis, resolved"),
     (ciel(114100), "2024-02-01", "INACTIVE", "2024-02-20", "Community-acquired, resolved"),
+]
+
+# Day offset → problems the care staff recorded, recreated relative to today on
+# every run (like the vitals) so they always read as new. With the D−1 fever
+# they drive the "sudden confusion → call the doctor" demo beat.
+RECENT_CONDITIONS = [
+    (-1, "urinary_frequency", "Up to the bathroom many times overnight"),
+    (-1, "poor_fluid_intake", "Drinking much less than usual"),
 ]
 
 # (allergen concept, severity, reaction concept, comment)
@@ -401,6 +413,31 @@ def ensure_conditions(api: OpenMRS, patient: str, concepts: dict[str, str]) -> N
         print(f"  condition {concept[:8]}… {status.lower()}")
 
 
+def refresh_recent_conditions(api: OpenMRS, patient: str, concepts: dict[str, str]) -> None:
+    recent = {resolve(ref, concepts) for _, ref, _ in RECENT_CONDITIONS}
+    conditions = api.get("condition", patientUuid=patient, includeInactive="true", v="full")
+    for c in conditions.get("results", []):
+        concept = ((c.get("condition") or {}).get("coded") or {}).get("uuid")
+        if not c.get("voided") and concept in recent:
+            api.delete(f"condition/{c['uuid']}")
+
+    today = datetime.now(UTC).date()
+    for offset, ref, detail in RECENT_CONDITIONS:
+        onset = today + timedelta(days=offset)
+        api.post(
+            "condition",
+            {
+                "patient": patient,
+                "condition": {"coded": resolve(ref, concepts)},
+                "clinicalStatus": "ACTIVE",
+                "verificationStatus": "CONFIRMED",
+                "onsetDate": f"{onset.isoformat()}T00:00:00.000+0000",
+                "additionalDetail": detail,
+            },
+        )
+        print(f"  condition {MISSING_CONCEPTS[ref][0]} recorded {onset.isoformat()}")
+
+
 def ensure_allergies(api: OpenMRS, patient: str) -> None:
     existing = {
         a["allergen"]["codedAllergen"]["uuid"]
@@ -606,6 +643,7 @@ def main() -> None:
     patient, created = ensure_patient(api)
     print(f"  patient {'created' if created else 'found'}")
     ensure_conditions(api, patient, concepts)
+    refresh_recent_conditions(api, patient, concepts)
     ensure_allergies(api, patient)
     ensure_medications(api, patient, concepts)
     refresh_observations(api, patient, concepts)

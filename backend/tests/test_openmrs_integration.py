@@ -8,7 +8,7 @@ lets the safety invariant assert *zero* calls on EMERGENCY/HIGH turns.
 
 import asyncio
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -217,6 +217,42 @@ def test_no_alert_without_a_recent_fever():
         conditions=[], medications=[], allergies=[], observations=normal, now=SEED_NOW
     )
     assert summary.alerts == []
+
+
+def test_recently_recorded_condition_comes_first_and_is_an_alert():
+    yesterday = (SEED_NOW - timedelta(days=1)).date().isoformat()
+    recent = {
+        "resourceType": "Condition",
+        "clinicalStatus": {"coding": [{"code": "active"}]},
+        "code": {"text": "Urinary frequency"},
+        "note": [{"text": "Up to the bathroom many times overnight"}],
+        "onsetDateTime": f"{yesterday}T00:00:00+00:00",
+    }
+    s = build_summary(
+        conditions=_resources("frank_conditions.json") + [recent],
+        medications=[],
+        allergies=[],
+        observations=_resources("frank_observations.json"),
+        now=SEED_NOW,
+    )
+    assert s.conditions[0] == (
+        "Urinary frequency (new yesterday: Up to the bathroom many times overnight)"
+    )
+    assert "Alzheimer's disease (Moderate)" in s.conditions
+    assert s.alerts == [
+        "Fever: 38.1 °C yesterday (latest 37.9 °C today)",
+        "Newly recorded yesterday: urinary frequency",
+    ]
+    # A week later it is just part of the history.
+    later = build_summary(
+        conditions=[recent],
+        medications=[],
+        allergies=[],
+        observations=[],
+        now=SEED_NOW + timedelta(days=7),
+    )
+    assert later.conditions == ["Urinary frequency (Up to the bathroom many times overnight)"]
+    assert later.alerts == []
 
 
 def test_summary_is_partial_or_unavailable_when_sections_fail():
