@@ -54,7 +54,7 @@ flowchart TB
             subgraph PROMPT_LAYER ["Prompt Engine"]
                 PROMPT["prompt.py<br/>Jinja2 template renderer"]
                 TEMPLATES["4 Templates:<br/>coach_system.jinja2<br/>checkin_system.jinja2<br/>learn_system.jinja2<br/>extraction_system.jinja2"]
-                LOCALE["Locale Resolution<br/>11 languages, language constraints<br/>model override for non-English"]
+                LOCALE["Locale Resolution<br/>3 languages (en, es, hi), language constraints<br/>model override for non-English"]
                 PROMPT --> TEMPLATES
                 PROMPT --> LOCALE
             end

@@ -1,5 +1,10 @@
 # CalmGuide — Final Presentation (NotebookLM Slides)
 
+> **Superseded.** This is the earlier presentation plan. The final demo (21 Oct 2026) used
+> [`speaker-script-2026-10-21.md`](speaker-script-2026-10-21.md) and
+> [`final-demo-prep-2026-10-21.md`](final-demo-prep-2026-10-21.md). Its "11 languages" claims
+> are out of date: CalmGuide supports three (English, Spanish, Hindi).
+
 **Format:** 10 slides + speaker notes | **Target:** 7:30 (buffer to 8:00 hard stop)
 **Team:** Sharan, Sriram, Sudhamsh, Santhosh, Priya, Varun
 **Rule:** No verbal handoffs. Next speaker starts talking when it's their part.

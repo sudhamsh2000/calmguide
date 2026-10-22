@@ -411,25 +411,21 @@ A persistent 911 / 988 / Alzheimer's Helpline strip on every screen ensures that
 
 ### Languages
 
-CalmGuide supports 11 languages across all AI features (Moment Coach, Practice, Check-In) and all static content:
+CalmGuide supports three languages across all AI features (Moment Coach, Practice, Check-In) and all static content:
 
-English (en-US), Spanish (es), French (fr), Arabic (ar), Hindi (hi), Tamil (ta), Mandarin Chinese (zh), Japanese (ja), Korean (ko), Portuguese (pt), German (de)
+English (en-US), Spanish (es), Hindi (hi)
 
-This is the primary competitive moat. No other dementia caregiver app supports more than two languages. The Alzheimer's Association helpline supports English and Spanish only.
+Scope was deliberately cut from an earlier list of 11 to these three, so the product never advertises a language it cannot fully render. Spanish and Hindi safety-critical copy is still waiting for professional native-speaker review (see `locales/REVIEW_STATUS.md`). The Alzheimer's Association helpline supports English and Spanish only.
 
 ### Language Detection and Switching
 
 - **At first launch:** the app reads the device or browser locale and presents a confirmation — "We'll use [Language] — would you like a different language?" The caregiver can confirm or switch.
 - **Persistent preference:** the selected language is stored as a cookie (web) or in device storage (mobile) and applied on every subsequent session.
-- **Manual change:** available at any time under Profile > Language.
-
-### RTL Support
-
-Arabic is rendered with full right-to-left layout — text direction, navigation alignment, and icon positioning all flip correctly. This is tested as part of the i18n build process.
+- **Manual change:** available at any time under Profile > Language (web). The mobile app follows the device language.
 
 ### Voice Input
 
-Voice input (speech-to-text) is available on mobile in the Moment Coach and Check-In screens via the microphone button. The input is transcribed locally by the device OS and submitted as text. Voice input in Moment Coach on web and voice output (text-to-speech) are on the roadmap but not yet shipped.
+Voice input (speech-to-text) is available on web and mobile in the Moment Coach and Check-In screens via the microphone button, and submits automatically when the caregiver stops speaking. Replies can be read aloud with a neural voice (falling back to the device voice); on web, read-aloud starts with the first sentence while the reply is still streaming.
 
 ---
 
@@ -507,7 +503,7 @@ The following issues are documented and prioritized for resolution before any pa
 | Tier | Who | What's included | Price |
 |---|---|---|---|
 | **Free (Safety Floor)** | Any caregiver | Emergency Bar always visible; Phase 1-2 deflection pages; basic Phase 3 content; 1 language | $0, always |
-| **Companion** | Primary family caregiver | All three real AI modes (Moment Coach, Practice, Check-In); all four deflection pages; pattern memory and insights; 11 languages; voice input; unlimited sessions | $12/month or $99/year |
+| **Companion** | Primary family caregiver | All three real AI modes (Moment Coach, Practice, Check-In); all four deflection pages; pattern memory and insights; 3 languages; voice input; unlimited sessions | $12/month or $99/year |
 | **Clinical Partnerships** | Alzheimer's Association chapters, memory care facilities, hospices, health plans | Co-branded deployment; outcome data sharing with caregiver consent; aggregate reporting | B2B, negotiated |
 
 ### Pricing Rationale
@@ -526,7 +522,7 @@ The free tier is not a trial. Safety features — the Emergency Bar, deflection 
 | Moment Coach (AI guidance) | No | Yes |
 | Check-In (AI reflection) | No | Yes |
 | Pattern memory and insights | No | Yes |
-| All 11 languages | No (English only) | Yes |
+| All 3 languages | No (English only) | Yes |
 | Conversation history | No | Yes |
 
 ---
@@ -556,7 +552,7 @@ The pivot to the journey-companion positioning is built on desk research. Before
 | Profile wizard redesign (observation-based, remove clinical terminology) | P1 | Planned |
 | Sudden-vs-gradual triage (UTI / medication / infection differential) | P1 (medical safety — 42% of elderly UTIs misdiagnosed as dementia) | Planned |
 | Emergency Bar touch target fix (44px) | P0 | In current sprint |
-| Medical Disclaimer translation (all 11 languages) | P0 | In current sprint |
+| Medical Disclaimer translation (all 3 languages) | P0 | In current sprint |
 | Phase 3 scenario expansion | P2 | Post-validation |
 | Phase 5 (Escalating) mode expansion | P2 | Post-validation |
 | Partnership outreach — Alzheimer's Association chapters | P2 | Post-legal review |

@@ -146,11 +146,10 @@ Features that were designed but intentionally deferred from the current implemen
 
 ---
 
-## Health Record Link on Mobile, and Fitbit
+## Fitbit as a Second Health-Record Source
 
-**What:** The OpenMRS "Health record" link on the Care Profile exists on web only. The mobile (Expo) Care Profile has no equivalent yet, and Fitbit is still a "Coming soon" row.
+**What:** A second clinical source alongside OpenMRS. Fitbit is still a "Coming soon" row under Care Profile → Connected services. (The OpenMRS link itself now exists on both web and mobile; mobile shipped on 2026-09-29.)
 
-**Why deferred:** Built for the October demos against a single test OpenMRS instance; mobile parity and a second source weren't needed to show the flow.
+**Why deferred:** Built for the October demos against a single test OpenMRS instance; a second source wasn't needed to show the flow.
 
-**When to build:** After clinicians have reviewed coach replies that use the clinical summary. Fitbit plugs in as another `clinical_links.source` value and another branch in the coach's context gather.
-
+**When to build:** After clinicians have reviewed coach replies that use the clinical summary. Fitbit plugs in as another `clinical_links.source` value and another branch in the coach's context gather. It must use the Google Health API: the legacy Fitbit Web API is turned off on 2026-10-30.

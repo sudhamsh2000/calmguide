@@ -18,7 +18,7 @@
 | Goal | Source |
 |---|---|
 | Give an untrained family caregiver structured, safe, real-time guidance for a specific behavioral moment — replacing "generic web article or a hold queue" | `product-guide.md` Positioning Statement |
-| Serve bilingual/immigrant caregivers, the largest unserved segment (11 languages vs. competitors' 1–2) | `docs/lof-final-proposal.md` Slide 2 |
+| Serve bilingual/immigrant caregivers, the largest unserved segment (3 languages — English, Spanish, Hindi — vs. competitors' 1–2; the proposal's original 11 was cut to 3 so nothing is advertised that the product cannot render) | `docs/lof-final-proposal.md` Slide 2 |
 | Get smarter about one specific patient over time without ever storing identifying information | [`docs/memory-graph-design.md`](./memory-graph-design.md) §1 |
 | Bridge B2C and B2B: a family caregiver's behavioral history transfers with the patient into facility care (the "Trojan horse" into B2B) | `docs/lof-final-proposal.md` Slide 8; §3 below |
 | Validate all of the above with real caregivers and one real facility pilot before scaling | `docs/lof-final-proposal.md` Slide 9 (Phases 1–3) |
@@ -97,7 +97,7 @@ Read endpoint over the immutable audit trail (domain catalog §3) — every staf
 | Knowledge/RAG corpus | `knowledge-graph-design.md` | `rag/` pipeline, `rag_chunks` | Shipped (gaps noted in that doc §6) |
 | B2B Facility platform | This doc §3 | `facility*.py` (8 routers), `Facility`/`Staff`/`StaffPatientAssignment`/`FacilityPatientLink`/`AuditLog` | Shipped, with two flagged gaps (§3 FAC-3, FAC-6) |
 | Safety architecture | `product-guide.md` §4 | deterministic keyword gate + `crisis_system.jinja2` rules | Shipped |
-| Multilingual (11 languages) | `product-guide.md` §5 | i18n build, RTL for Arabic | Shipped |
+| Multilingual (3 languages: en, es, hi) | `product-guide.md` §5 | `locales/`, `language_support.py` | Shipped; Spanish and Hindi safety copy awaiting native review |
 | Privacy/no-PII architecture | `product-guide.md` §6, `domain-catalog.md` | encrypted columns, access-code hashing | Shipped |
 | Accessibility | `product-guide.md` §7 | — | In progress — P0/P1 gaps listed there (Emergency Bar touch targets, Medical Disclaimer translation) |
 | Legal/compliance (ToS, liability insurance, SB 243) | `product-guide.md` §9 | — | Not started — explicit prerequisite for paid launch |
