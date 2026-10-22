@@ -9,33 +9,14 @@ CalmGuide helps family caregivers (typically 55-70 years old) navigate difficult
 3. **When to Get More Help** --- Specific escalation criteria
 4. **What NOT to Do** --- Counter-intuitive mistakes caregivers commonly make
 
-## Live Deployment
+## Project Status
 
-| Layer | Where |
+**Finished, and production is decommissioned (2026-10-22).** Nothing is hosted any more: the Vercel web app, the Railway API/database and the OpenMRS test EHR have been shut down, and installed Android builds no longer reach a server. The code runs fully on your own machine.
+
+| I want to... | Go to |
 |---|---|
-| Web app | [calmguide.vercel.app](https://calmguide.vercel.app) --- Vercel, auto-deploys from `main` |
-| Backend API | Railway (Docker) |
-| Database | Railway PostgreSQL + pgvector |
-| Test EHR | OpenMRS 3.7.1 backend + MariaDB on Railway (same project as the API), reached over Railway's private network. Holds only fictional demo patients (e.g. Frank Kowalski, seeded by `backend/scripts/seed_openmrs_frank.py`). See [OpenMRS test instance](#openmrs-test-instance) |
-| Mobile | Android APK, distributed for testing outside the Play Store; EAS Update pushes JS/UI changes to installed builds without a new APK |
-
-> **Deploys are attributed to the commit author.** Vercel refuses a
-> deployment when the GitHub account that authored the commit does not hold
-> a seat on the Vercel team (`TEAM_ACCESS_REQUIRED`) — the build is skipped
-> entirely, and the dashboard shows "Failed to deploy to Production" with no
-> build log. This silently broke every push for 12 days after the team moved
-> to Pro. If you clone this repo, set your commit identity to a GitHub
-> account with a seat:
->
-> ```bash
-> git config --local user.email "<id>+<username>@users.noreply.github.com"
-> ```
->
-> Symptom to watch for: the site keeps serving an old build while `main`
-> moves on, and nothing in the dashboard distinguishes that from a healthy
-> deploy.
-
-The web app is currently gated behind a private invite code (`INVITE_CODE_REQUIRED=true` on the backend) --- it's in private testing, not open signup. This does not affect local development; see [Quick Start](#quick-start).
+| Run it locally | [Quick Start](#quick-start) --- one command with Docker, or each piece by hand |
+| Deploy it again | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) --- the production topology, every variable, and the gotchas we hit |
 
 ## Architecture
 
@@ -81,7 +62,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed data flow diagrams.
 |---------|-------------|
 | **Moment Coach** | One-button guidance with structured 4-part responses (Right Now / Why / What NOT to Do / When to Escalate) |
 | **Patient Profiles** | Personalized LLM responses using disease stage, behavioral patterns, calming strategies |
-| **RAG Pipeline** | 41 pages (231 chunks) from Alzheimer's Association, Mayo Clinic, and other trusted sources ground every response. Live on the Railway database — see [docs/AUDIT.md](docs/AUDIT.md) for the reconnection history |
+| **RAG Pipeline** | 41 pages (231 chunks) from Alzheimer's Association, Mayo Clinic, and other trusted sources ground every response. Build the index locally with `make rag` — see [docs/AUDIT.md](docs/AUDIT.md) for its history |
 | **Learn Mode** | Interactive scenario practice between tough moments |
 | **Daily Check-In** | Caregiver wellness check + behavioral journal for pattern tracking, with a progress chart backed by the check-in history endpoint |
 | **Behavioral Patterns** | Episode cycle detection, peak time tracking, recurring trigger analysis |
@@ -120,91 +101,77 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed data flow diagrams.
 
 ### Prerequisites
 
-- Python 3.11+
-- Node.js 20.9+
-- Docker & Docker Compose (for PostgreSQL + pgvector)
+- Docker & Docker Compose
+- Python 3.11+ and Node.js 20.9+ (only for the by-hand path, tests and mobile)
+- An OpenAI API key
 
-### 1. Start the database
+### Option A --- everything in Docker (one command)
+
+```bash
+cp backend/.env.example backend/.env     # set OPENAI_API_KEY (and RAG_OPENAI_API_KEY)
+make up                                  # = docker compose up --build
+```
+
+| Service | URL |
+|---|---|
+| Web app | http://localhost:3000 |
+| API (+ docs at `/docs`) | http://localhost:8000 |
+| PostgreSQL + pgvector | `localhost:5432`, user/password/db `calmguide` |
+
+Migrations run automatically and the backend reloads on code changes. The web container is a production build, so rebuild it (`make up`) after frontend changes, or use Option B for hot reload. `make down` stops everything; `make clean` also wipes the database volume.
+
+### Option B --- run each piece by hand (hot reload)
+
+```bash
+make db             # PostgreSQL + pgvector in Docker
+make setup          # backend venv + pip install, frontend npm install, copies .env examples
+make backend        # terminal 1: migrations + uvicorn on :8000
+make frontend       # terminal 2: next dev on :3000
+```
+
+`make help` lists every target. The same steps without make:
 
 ```bash
 docker compose up -d db
-```
 
-### 2. Set up the backend
-
-```bash
 cd backend
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-
-# Copy and configure environment
-cp .env.example .env
-# Edit .env with your API keys
-
-# Run migrations
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt -r ../rag/requirements.txt
+cp .env.example .env                     # then set your API keys
 alembic upgrade head
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000   # 0.0.0.0 so phones on your LAN can reach it
 
-# Start the server
-# Use 0.0.0.0 for physical-device testing so phones on your LAN can reach it.
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+cd ../frontend
+cp .env.local.example .env.local
+npm install && npm run dev
 ```
 
-> **SQLAlchemy is pinned to `>=2.0.36,<2.1`.** The unbounded pin resolved to
-> 2.1.1 on a container rebuild, and 2.1 rejects passing both `default` and
-> `insert_default` to a column. That crash-looped production at
-> `alembic upgrade head` with no code change. The models are fixed as well,
-> but moving to 2.1 should be a deliberate upgrade with the test suite green on it.
+### Signup and invite codes
 
-### 3. Set up the frontend
+By default `INVITE_CODE_REQUIRED=true`, so creating a profile needs an invite code. Locally, either set `INVITE_CODE_REQUIRED=false` in `backend/.env`, or generate one:
 
 ```bash
-cd frontend
-npm install
-npm run dev
+make invite         # = cd backend && python scripts/generate_invite_codes.py --count 1 --label local-dev
 ```
 
-The app will be available at `http://localhost:3000`.
+### Knowledge base (RAG, recommended)
 
-**Note on signup:** by default `INVITE_CODE_REQUIRED=true` in the backend, so creating a new profile requires an invite code first. For local development, either set `INVITE_CODE_REQUIRED=false` in `backend/.env`, or generate a code yourself:
+Without it, the coach answers from the model's own knowledge instead of retrieved sources. With the database up and `RAG_OPENAI_API_KEY` set in `backend/.env`:
 
 ```bash
-cd backend
-python scripts/generate_invite_codes.py --count 1 --label "local-dev"
+make rag            # enables pgvector, then python -m rag.pipeline
 ```
 
-### 4. Set up RAG (optional but recommended)
+This scrapes 6 trusted sources, embeds them and stores them in PostgreSQL. Every Moment Coach query then retrieves relevant guidance.
+
+### Mobile (optional)
 
 ```bash
-cd rag
-cp .env.example .env
-# Edit .env — set RAG_OPENAI_API_KEY and RAG_PGVECTOR_DSN
-
-# Enable pgvector extension (one-time)
-docker compose exec db psql -U calmguide -d calmguide -c "CREATE EXTENSION IF NOT EXISTS vector;"
-
-# Ingest caregiving content from trusted sources
-pip install -r requirements.txt
-cd ..
-python -m rag.pipeline
+cp mobile/.env.example mobile/.env       # EXPO_PUBLIC_API_URL=http://<your LAN IP>:8000 for a physical phone
+make mobile                              # = cd mobile && npm install && npx expo start
 ```
 
-This scrapes content from 6 trusted sources, embeds it, and stores it in PostgreSQL. Every Moment Coach query will then automatically retrieve relevant guidance and inject it into the LLM prompt.
-
-### 5. Set up mobile (optional)
-
-See [mobile/README.md](mobile/README.md) for the full Expo/EAS setup, including the local Android build path and its JDK 17 requirement.
-
-
-**Publishing a mobile update (EAS Update).** Installed APKs are preview builds on the `preview` channel (runtime `1.0.0`), so JS-only changes ship without a new APK. Always clear the Metro cache and set the API URL explicitly — a cached transform from `expo start` can drop `EXPO_PUBLIC_API_URL` from the bundle:
-
-```bash
-cd mobile
-npm run prestart   # sync locales/ into mobile/locales
-EXPO_PUBLIC_API_URL=https://calmguide-production.up.railway.app npx eas-cli update --branch preview --environment preview --clear-cache --message "<what changed>"
-```
-
-Anything that adds a native module (a new Expo/React Native package with native code) needs a new APK build instead.
+See [mobile/README.md](mobile/README.md) for the local Android build path (JDK 17). Building or publishing to EAS is covered in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#5-mobile-expo-eas).
 
 ## RAG Pipeline
 
@@ -390,8 +357,9 @@ calmguide/
 │   └── config.py               # Pydantic settings (RAG_ env prefix)
 │
 ├── design/                     # Design references, logos, product screens
-├── docs/                       # SAFETY_ARCHITECTURE.md, DEFERRED.md, audits, mermaid/ diagrams
-├── docker-compose.yml          # PostgreSQL + pgvector
+├── docs/                       # DEPLOYMENT.md (production), SAFETY_ARCHITECTURE.md, audits, …
+├── docker-compose.yml          # Local stack: db (pgvector) + backend + web
+├── Makefile                    # Local run shortcuts — `make help`
 └── ARCHITECTURE.md             # Detailed architecture & data flow diagrams
 ```
 
@@ -448,32 +416,9 @@ CalmGuide also ships a separate facility (B2B) staff-portal API under `/api/faci
 
 ## OpenMRS Test Instance
 
-A test OpenMRS runs on Railway for the health-record demo. It holds only fictional patients: the 50 standard OpenMRS demo patients, plus Frank Kowalski (`FRNKKOWL`), whose record is designed around the Moment Coach demo beats.
+The health-record demo used a test OpenMRS 3.7.1 on Railway holding only fictional patients: the 50 standard OpenMRS demo patients plus Frank Kowalski (`FRNKKOWL`), whose record is built around the Moment Coach demo beats. It was decommissioned with the rest of production.
 
-| | |
-|---|---|
-| Services | `openmrs` (image `openmrs/openmrs-reference-application-3-backend:3.7.1`, FHIR R4 + legacy admin UI) and `openmrs-db` (MariaDB 10.11, `utf8mb4`), both with volumes |
-| Public URL | `https://openmrs-production-5ae8.up.railway.app/openmrs` (admin UI and FHIR, login required) |
-| From the API | `OPENMRS_BASE_URL=http://openmrs.railway.internal:8080/openmrs` (private network) |
-| CalmGuide login | OpenMRS user `calmguide` with only the read-only `CalmGuide Integration` role. Its password lives only in Railway's `OPENMRS_PASSWORD` |
-| Demo patient | Frank Kowalski, OpenMRS patient ID `fba2fc07-8bbd-447b-8aaa-c4b8dfcfec63` |
-
-**Linking Frank (web):** open Frank's Care Profile → Connected services → OpenMRS → **Connect** → paste the patient ID → confirm **Link to Frank?** → **Link**. **Test connection** shows what was found; **Disconnect** removes the link.
-
-**Seeding or refreshing Frank** (run on demo morning; vitals are dated relative to the run day, so the fever lands the day before the demo). It needs an OpenMRS account with write access, prompts for the password, and is safe to re-run:
-
-```bash
-cd backend
-python scripts/seed_openmrs_frank.py --base-url https://openmrs-production-5ae8.up.railway.app/openmrs --username admin
-```
-
-**Railway gotchas this instance needed** (all already applied):
-
-- `RAILWAY_RUN_UID=0` on `openmrs`: the image runs as a non-root user and can't otherwise write to its volume.
-- The `openmrs` start command keeps the Lucene search index on local disk (`/openmrs/data/lucene` → `/tmp/lucene`). On the Railway volume, Lucene's per-commit `fsync` hung and stalled first-boot concept import indefinitely. The index is rebuilt automatically after a redeploy.
-- The JDBC URL in `/openmrs/data/openmrs-runtime.properties` carries `tcpKeepAlive`, `connectTimeout` and `socketTimeout`, so a silently dropped private-network connection errors out instead of hanging forever. `OMRS_CONFIG_*` variables don't override that file once OpenMRS is installed.
-- Demo-patient generation is switched off (`referencedemodata.createDemoPatientsOnNextStartup=0`), so restarts don't add patients.
-- First boot takes ~30–45 minutes (concept import). Railway's CPU graph can read 0 while it's working. Don't restart mid-import: the current package restarts from zero.
+The integration is off by default (`OPENMRS_ENABLED=false`), and CalmGuide behaves normally without it. To use it, point `OPENMRS_*` in `backend/.env` at any OpenMRS 3.x instance with a read-only account, seed Frank with `backend/scripts/seed_openmrs_frank.py`, then on Frank's Care Profile go to Connected services → OpenMRS → **Connect** and paste the patient ID. Hosting it, and the Railway gotchas it needed, are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#4-test-ehr--openmrs-optional).
 
 ## Moment Coach
 
@@ -519,6 +464,7 @@ Profiles are accessed via 8-character alphanumeric codes (uppercase + digits, ex
 ## Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) --- Detailed data flow diagrams and system design
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) --- Production topology, environment variables, redeploy steps and the decommission record
 - [docs/SAFETY_ARCHITECTURE.md](docs/SAFETY_ARCHITECTURE.md) --- Deterministic safety gate + heuristic classifier design, the red-team evaluation harness, and known gaps pending clinical/native-speaker review (including §3.0, open clinical questions from the 2026-09-25 probe)
 - [docs/SAFETY_GATE_V2_PLAN.md](docs/SAFETY_GATE_V2_PLAN.md) --- Safety Gate v2 design: structured decisions, fine categories, safety-first routing
 - [docs/SAFETY_REGRESSION_DATASET.md](docs/SAFETY_REGRESSION_DATASET.md) --- The fixed 129-case engineering regression corpus and why it must never be auto-regenerated

@@ -98,3 +98,6 @@ access-codes.md
 
 # graphify generated graphs (regenerate with: graphify update .)
 graphify-out/
+
+# SQLite journals left behind by interrupted test runs
+*.db-journal

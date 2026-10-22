@@ -1,3 +1,6 @@
+# Local development stack. `make up` (or `docker compose up --build`) starts
+# all three; `docker compose up -d db` starts just the database for running
+# backend/frontend by hand. Needs backend/.env (copy backend/.env.example).
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -26,16 +29,29 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://calmguide:calmguide@db:5432/calmguide
       RAG_PGVECTOR_DSN: postgresql://calmguide:calmguide@db:5432/calmguide
+      CORS_ORIGINS: http://localhost:3000
     depends_on:
       db:
         condition: service_healthy
-    working_dir: /app
+    working_dir: /app/backend
     command: >
       sh -c "alembic upgrade head &&
              uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     volumes:
-      - ./backend:/app
+      - ./backend:/app/backend
       - ./rag:/app/rag
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        # Read by the browser, so it's the host-side address, not `backend`.
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
 
 volumes:
   pgdata:
