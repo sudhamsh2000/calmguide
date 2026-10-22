@@ -153,3 +153,5 @@ Features that were designed but intentionally deferred from the current implemen
 **Why deferred:** Built for the October demos against a single test OpenMRS instance; a second source wasn't needed to show the flow.
 
 **When to build:** After clinicians have reviewed coach replies that use the clinical summary. Fitbit plugs in as another `clinical_links.source` value and another branch in the coach's context gather. It must use the Google Health API: the legacy Fitbit Web API is turned off on 2026-10-30.
+
+**Fitbit build guide:** [FITBIT_GOOGLE_HEALTH_INTEGRATION.md](FITBIT_GOOGLE_HEALTH_INTEGRATION.md).

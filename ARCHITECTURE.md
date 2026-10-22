@@ -174,6 +174,8 @@ message → Safety Gate v2 ──EMERGENCY/HIGH──▶ escalation (no OpenMRS,
 
 `app/services/openmrs_client.py` reads FHIR R4 (`Condition`, `MedicationRequest`, `AllergyIntolerance`, `Observation`) with a shared `httpx.AsyncClient` on `app.state.openmrs`; response bodies are never logged. `app/services/clinical_context.py` turns them into a capped `ClinicalSummary` (active conditions ≤8, active medications ≤10 as name + frequency with doses stripped, allergies ≤6, whitelisted vitals from the last 14 days keyed by CIEL code ≤8). The four fetches share one `OPENMRS_TIMEOUT_SECONDS` budget; failures give `partial`/`unavailable` and the coach carries on. OpenMRS FHIR is slow (a warm Observation search takes ~9 s on the test instance), so the per-profile cache is stale-while-revalidate: a summary younger than `OPENMRS_CACHE_TTL_SECONDS` is served as-is, an older one (up to 24 h) is served immediately while one background refresh runs, and a fetch that overruns the chat budget keeps running (up to 30 s) and fills the cache for the next message. Linking, "Test connection" and app startup warm the cache. The cache is in-process and per instance — move it to Redis if the backend scales out. The prompt block tells the model to use the record as background, route plausibly related changes to "contact the doctor", and never advise on medications; `validate_medication_safety` in the response guard flags replies that pair a listed medication with dosing language and sends them through the existing repair path.
 
+**Planned — Fitbit via the Google Health API:** a second `clinical_links` source (`google_health`) feeding sleep, steps and resting heart rate into the same gather, under the same Safety Gate rule. Build guide: [docs/FITBIT_GOOGLE_HEALTH_INTEGRATION.md](docs/FITBIT_GOOGLE_HEALTH_INTEGRATION.md).
+
 ---
 
 ## RAG Pipeline Architecture
@@ -352,7 +354,7 @@ Caregiver query: "Dad is screaming at midnight, doesn't know who I am"
 │──────────────────────────────│   record (OpenMRS). See "OpenMRS Clinical
 │ id           VARCHAR(36) PK  │   Context" below.
 │ profile_id   VARCHAR(36) FK  │
-│ source       VARCHAR(20)     │   "openmrs" (Fitbit later)
+│ source       VARCHAR(20)     │   "openmrs" ("google_health" planned)
 │ external_ref TEXT ENC        │   patient UUID — no name/DOB/identifiers
 │ linked_at    TIMESTAMPTZ     │
 │ last_synced_at TIMESTAMPTZ   │
