@@ -448,5 +448,4 @@ deliberately deferred features are in [docs/DEFERRED.md](docs/DEFERRED.md).
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for copyright
-attribution.
+Licensed under the [Apache License 2.0](LICENSE).
