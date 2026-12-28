@@ -2,7 +2,7 @@
   "name": "calmguide-frontend",
   "version": "0.1.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "scripts": {
     "predev": "node scripts/sync-locales.js",
     "dev": "next dev --turbopack",

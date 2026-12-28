@@ -2,7 +2,7 @@
   "name": "mobile",
   "main": "expo-router/entry",
   "version": "1.0.0",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "scripts": {
     "prestart": "rsync -a --delete ../locales/ ./locales/",
     "eas-build-pre-install": "rsync -a --delete ../locales/ ./locales/",
